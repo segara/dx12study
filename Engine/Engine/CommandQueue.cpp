@@ -26,6 +26,8 @@ void CommandQueue::Init(ComPtr<ID3D12Device> device, std::shared_ptr<SwapChain> 
 
 	device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _cmdAlloc.Get(), nullptr, IID_PPV_ARGS(&_cmdList));
 
+	device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&_resourceCmdAlloc));
+	device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, _resourceCmdAlloc.Get(), nullptr, IID_PPV_ARGS(&_resourceCmdList));
 	//CommandList 는 생성되자마자 기록(open) 상태
 	//첫 프레임 RenderBegin 의 Reset() 이 정상 동작하도록 미리 닫아둔다
 	_cmdList->Close();
@@ -105,4 +107,14 @@ void CommandQueue::RenderEnd()
 	_swapChain->Present();		//화면 출력 요청
 	WaitSync();					//GPU 완료까지 대기 -> 다음 프레임에 Allocator / ConstantBuffer 재사용 가능
 	_swapChain->SwapIndex();	//다음 백버퍼로 (0,1 순환)
+}
+
+void CommandQueue::FlushResourceCommandQueue()
+{
+	_resourceCmdList->Close();
+	ID3D12CommandList* cmdListArr[] = { _resourceCmdList.Get() };
+	_cmdQueue->ExecuteCommandLists(_countof(cmdListArr), cmdListArr);
+	WaitSync();
+	_resourceCmdAlloc->Reset();
+	_resourceCmdList->Reset(_resourceCmdAlloc.Get(), nullptr);
 }

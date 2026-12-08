@@ -9,6 +9,7 @@
 
 #include "../Resource/Mesh.h"
 #include "../Resource/Shader.h"
+#include "../Resource/Texture.h"
 
 class Engine
 {

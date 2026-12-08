@@ -39,6 +39,8 @@ add_library(Engine STATIC
     Engine/Resource/Shader.cpp
     Engine/Resource/Mesh.h
     Engine/Resource/Mesh.cpp
+    Engine/Resource/Texture.h
+    Engine/Resource/Texture.cpp
     Engine/Resource/README.md
     Engine/Utils/README.md
 )
@@ -67,6 +69,8 @@ source_group("Resource" FILES
     Engine/Resource/Shader.cpp
     Engine/Resource/Mesh.h
     Engine/Resource/Mesh.cpp
+    Engine/Resource/Texture.h
+    Engine/Resource/Texture.cpp
     Engine/Resource/README.md
 )
 source_group("Utils" FILES

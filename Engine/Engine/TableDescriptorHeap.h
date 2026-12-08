@@ -15,7 +15,7 @@
 //
 //[다른 클래스와의 관계]
 // RootSignature  : rootParameter[0] = Descriptor Table (CBV b0~b4). CommitTable 이 이 0번 슬롯에 그룹 시작 주소를 넣음
-// ConstantBuffer : PushDataToTable 이 데이터를 쓰고 그 CBV 의 CPU 핸들(원본)을 돌려줌 -> SetCBV 의 srcHandle
+// ConstantBuffer : PushDataAndGetCBV 이 데이터를 쓰고 그 CBV 의 CPU 핸들(원본)을 돌려줌 -> SetCBV 의 srcHandle
 // CommandQueue   : RenderBegin 에서 Clear() + SetDescriptorHeaps 로 이 힙을 등록
 // Mesh           : draw call 마다 SetCBV -> CommitTable -> DrawInstanced
 // Engine         : 소유 및 Init(256)
@@ -27,7 +27,7 @@
 //      GEngine->GetTableDescriptorHeap()->Clear();       //그룹 인덱스 0으로
 //      CMD_LIST->SetDescriptorHeaps(1, heaps);           //이 힙을 커맨드 리스트에 등록
 // 3) draw call 마다 (Mesh::Render)
-//      handle = GEngine->GetConstantBuffer()->PushDataToTable(&data, sizeof(data));
+//      handle = GEngine->GetConstantBuffer()->PushDataAndGetCBV(&data, sizeof(data));
 //      GEngine->GetTableDescriptorHeap()->SetCBV(handle, CBV_REGISTER::b0);   //필요한 레지스터만큼 반복
 //      GEngine->GetTableDescriptorHeap()->CommitTable(); //그룹 바인딩 + 다음 그룹으로 이동
 //      CMD_LIST->DrawInstanced(...);
@@ -53,7 +53,7 @@
 // 루트 파라미터 0번     | 테이블 시작 GPU 핸들            | CommitTable (SetGraphicsRootDescriptorTable)
 // 디스크립터 힙의 칸    | CBV 디스크립터 (32~64B 구조체)  | SetCBV (CopyDescriptors)
 // CBV 디스크립터 내용   | BufferLocation, SizeInBytes    | ConstantBuffer::CreateView (Init 때 미리 생성)
-// 버퍼                 | Transform 데이터               | ConstantBuffer::PushDataToTable (memcpy)<-이 줄이 끝나는 순간 데이터는 이미 GPU 가 읽을 메모리 안에 있음
+// 버퍼                 | Transform 데이터               | ConstantBuffer::PushDataAndGetCBV (memcpy)<-이 줄이 끝나는 순간 데이터는 이미 GPU 가 읽을 메모리 안에 있음
 //
 // (0) 약속 : RootSignature 가 CD3DX12_DESCRIPTOR_RANGE(CBV, CBV_REGISTER_COUNT, 0) 으로
 //           "테이블 시작부터 연속 5칸 = b0, b1, b2, b3, b4" 라고 선언
@@ -99,15 +99,17 @@ public:
 	void Init(uint32 count); //count : 테이블에 들어갈 그룹의 개수
 	void Clear();
 	void SetCBV(D3D12_CPU_DESCRIPTOR_HANDLE srcHandle, CBV_REGISTER reg);
+	void SetSRV(D3D12_CPU_DESCRIPTOR_HANDLE srcHandle, SRV_REGISTER reg);
 	void CommitTable(); //테이블을 GPU에 바인딩
 
 	ComPtr<ID3D12DescriptorHeap> GetDescriptorHeap() const { return _tableDescriptorHeap; } //SetDescriptorHeaps 에 등록할 힙
 
 	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUHandle(CBV_REGISTER reg);
+	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUHandle(SRV_REGISTER reg);
 
 
 private:
-	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUHandle(uint32 reg);
+	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUHandle(uint8 reg);
 private:
 
 	ComPtr<ID3D12DescriptorHeap> _tableDescriptorHeap;	//SHADER_VISIBLE 힙 (그룹 수 * REGISTER_COUNT 개)

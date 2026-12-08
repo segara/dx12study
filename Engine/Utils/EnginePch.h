@@ -47,7 +47,7 @@ using Vec3		= XMFLOAT3;
 using Vec4		= XMFLOAT4;
 using Matrix	= XMMATRIX;
 
-enum class CBV_REGISTER : uint32
+enum class CBV_REGISTER : uint8
 {
 	b0,
 	b1,
@@ -57,11 +57,21 @@ enum class CBV_REGISTER : uint32
 	END
 };	
 
+enum class SRV_REGISTER : uint8
+{
+	t0 = static_cast<uint8>(CBV_REGISTER::END),
+	t2,
+	t3,
+	t4,
+	END
+};
+
 enum
 {
 	SWAP_CHAIN_BUFFER_COUNT = 2,
 	CBV_REGISTER_COUNT = static_cast<uint32>(CBV_REGISTER::END),
-	REGISTER_COUNT = static_cast<uint32>(CBV_REGISTER::END)
+	SRV_REGISTER_COUNT = static_cast<uint32>(SRV_REGISTER::END) - static_cast<uint32>(CBV_REGISTER::END),
+	REGISTER_COUNT = static_cast<uint32>(SRV_REGISTER::END)
 };
 
 struct WindowInfo
@@ -76,6 +86,7 @@ struct Vertex
 {
 	Vec3 pos;
 	Vec4 color;
+	Vec2 uv;
 };
 
 struct Transform
@@ -84,6 +95,7 @@ struct Transform
 };
 #define DEVICE GEngine->GetDevice()->GetDevice()
 #define CMD_LIST GEngine->GetCommandQueue()->GetCmdList()
+#define RESOURCE_CMD_LIST GEngine->GetCommandQueue()->GetResourceCmdList()
 #define ROOT_SIGNATURE	GEngine->GetRootSignature()->GetSignature()
 
 class Engine; //전방선언;
@@ -91,3 +103,6 @@ class Engine; //전방선언;
 extern std::unique_ptr<Engine> GEngine;
 
 using namespace std;
+
+#include <filesystem>
+namespace fs = std::filesystem;

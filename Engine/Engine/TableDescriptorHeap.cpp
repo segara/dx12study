@@ -33,7 +33,7 @@ void TableDescriptorHeap::Clear()
 //디스크립터 (View) :	리소스를 설명하는 작은 구조체(보통 32~64바이트). 주소, 크기, 포맷 등이 담김	/물건에 붙은 명세서
 //CPU 디스크립터 핸들 :	디스크립터 힙 안에서 그 명세서가 놓인 칸의 주소 /	명세서가 꽂힌 서랍 번호
 
-// srcHandle : ConstantBuffer::PushDataToTable 이 돌려준 CPU 핸들 (CPU 전용 힙)
+// srcHandle : ConstantBuffer::PushDataAndGetCBV 이 돌려준 CPU 핸들 (CPU 전용 힙)
 // reg       : 셰이더 레지스터 (b0, b1 ...) -> 그룹 안에서의 위치
 // CopyDescriptors 는 커맨드 리스트가 아닌 Device 함수라 호출 즉시 CPU 에서 복사된다.
 void TableDescriptorHeap::SetCBV(D3D12_CPU_DESCRIPTOR_HANDLE srcHandle, CBV_REGISTER reg)
@@ -43,6 +43,15 @@ void TableDescriptorHeap::SetCBV(D3D12_CPU_DESCRIPTOR_HANDLE srcHandle, CBV_REGI
 	uint32 srcRange = 1;  // Number of descriptors to copy from the source
 	
 	DEVICE->CopyDescriptors(1, &destHandle, &destRange ,1, &srcHandle, &srcRange, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+}
+
+void TableDescriptorHeap::SetSRV(D3D12_CPU_DESCRIPTOR_HANDLE srcHandle, SRV_REGISTER reg)
+{
+	D3D12_CPU_DESCRIPTOR_HANDLE destHandle = GetCPUHandle(static_cast<uint8>(reg));
+	uint32 destRange = 1; // Number of descriptors to copy to the destination
+	uint32 srcRange = 1;  // Number of descriptors to copy from the source
+
+	DEVICE->CopyDescriptors(1, &destHandle, &destRange, 1, &srcHandle, &srcRange, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 }
 
 //=====================================================================================
@@ -99,7 +108,7 @@ void TableDescriptorHeap::SetCBV(D3D12_CPU_DESCRIPTOR_HANDLE srcHandle, CBV_REGI
 //    CPU 가 읽으면 매우 느리다 -> _cbvDescriptorHeap 을 FLAG_NONE 으로 만든 이유
 // 4) 원본 범위와 목적지 범위가 겹치면 안 된다.
 // 5) 디스크립터만 복사한다. 복사된 디스크립터는 원본과 같은 버퍼 칸을 가리키고,
-//    데이터는 여전히 PushDataToTable 의 memcpy 로 쓴다.
+//    데이터는 여전히 PushDataAndGetCBV 의 memcpy 로 쓴다.
 //
 //[CreateConstantBufferView 를 직접 부르지 않고 복사하는 이유]
 // - draw 마다 셰이더용 힙에 Create*View 를 직접 호출해도 결과는 같다.
@@ -121,13 +130,18 @@ void TableDescriptorHeap::CommitTable()
 // 나중에 SRV(t#) 같은 다른 레지스터 종류가 추가되어도 같은 private 함수를 공유할 수 있다.
 D3D12_CPU_DESCRIPTOR_HANDLE TableDescriptorHeap::GetCPUHandle(CBV_REGISTER reg)
 {
-	return GetCPUHandle(static_cast<uint32>(reg));
+	return GetCPUHandle(static_cast<uint8>(reg));
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE TableDescriptorHeap::GetCPUHandle(SRV_REGISTER reg)
+{
+	return GetCPUHandle(static_cast<uint8>(reg));
 }
 
 
 //[목적] 현재 그룹 안에서 reg 번째 디스크립터의 CPU 주소를 계산한다. (SetCBV 의 복사 목적지)
 // 힙 시작 + 그룹 번호 * 그룹 크기 + 레지스터 번호 * 디스크립터 1개 크기
-D3D12_CPU_DESCRIPTOR_HANDLE TableDescriptorHeap::GetCPUHandle(uint32 reg)
+D3D12_CPU_DESCRIPTOR_HANDLE TableDescriptorHeap::GetCPUHandle(uint8 reg)
 {
 	D3D12_CPU_DESCRIPTOR_HANDLE handle = _tableDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
 	handle.ptr += _currentGroupIndex * _groupSize;

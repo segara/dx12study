@@ -100,8 +100,12 @@ public:
 	void WaitSync();	//GPU가 지금까지 제출된 작업을 끝낼 때까지 CPU 대기
 	void RenderBegin(const D3D12_VIEWPORT* vp, const D3D12_RECT* rect);	//프레임 기록 시작
 	void RenderEnd();	//기록 종료 -> 제출 -> Present -> 동기화
+	
+	void FlushResourceCommandQueue();	//리소스 업로드용 CommandList 를 제출하고 WaitSync() 로 완료를 기다린다. (Engine::Init 에서 호출)
 	ComPtr<ID3D12CommandQueue> GetCmdQueue() { return _cmdQueue; }	//SwapChain 생성 시 사용
 	ComPtr<ID3D12GraphicsCommandList> GetCmdList() { return _cmdList; }	//CMD_LIST 매크로
+
+	ComPtr<ID3D12GraphicsCommandList> GetResourceCmdList() { return _resourceCmdList; }	//리소스 업로드용 CMD_LIST
 private:
 	//CommandQueue : DX12 에 등장
 	//외주를 요청할때 하나씩 요청하면비효율적
@@ -110,6 +114,8 @@ private:
 	ComPtr<ID3D12CommandAllocator> _cmdAlloc;		//목록을 적는 종이 : 기록된 명령이 실제로 저장되는 메모리
 	ComPtr<ID3D12GraphicsCommandList> _cmdList;//일감 리스트 : Clear, Draw, Barrier 등을 기록
 
+	ComPtr<ID3D12CommandAllocator> _resourceCmdAlloc;	//리소스 업로드용
+	ComPtr<ID3D12GraphicsCommandList> _resourceCmdList;	//리소스 업로드용 명령 기록기
 	//cpu/gpu 동기화를 위한 간단한 도구
 	ComPtr<ID3D12Fence> _fence;							//GPU가 어디까지 끝냈는지 나타내는 값
 	uint32				_fenceValue = 0;				//CPU가 발급한 마지막 번호표

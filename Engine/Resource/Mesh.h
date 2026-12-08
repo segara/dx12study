@@ -7,6 +7,7 @@ public:
 	
 	void Render();
 	void SetTransform(const Transform& transform) { _transform = transform; }
+	void SetTexture(const std::shared_ptr<Texture>& texture) { _texture = texture; }
 private:
 	void CreateVertexBuffer(std::vector<Vertex>& vec);
 	void CreateIndexBuffer(std::vector<uint32>& buffer);
@@ -20,5 +21,7 @@ private:
 	D3D12_INDEX_BUFFER_VIEW _indexBufferView = {};
 	uint32 _indexCount = 0;
 	Transform _transform = {};
+	shared_ptr<Texture> _texture = nullptr;
+
 };
 

@@ -50,7 +50,7 @@ void ConstantBuffer::PushData(uint32 rootParamIndex, void* buffer, uint32 size)
 
 //[목적] ver2. Descriptor Table 방식 - 데이터를 다음 칸에 쓰고 그 칸을 가리키는 CBV 핸들을 돌려준다.
 // 바인딩은 하지 않는다. 돌려준 핸들을 TableDescriptorHeap::SetCBV 에 넘겨 셰이더용 힙으로 복사한다.
-D3D12_CPU_DESCRIPTOR_HANDLE ConstantBuffer::PushDataToTable(void* buffer, uint32 size)
+D3D12_CPU_DESCRIPTOR_HANDLE ConstantBuffer::PushDataAndGetCBV(void* buffer, uint32 size)
 {
 	assert(size <= _elementSize);
 
@@ -81,8 +81,8 @@ void ConstantBuffer::CreateBuffer()
 	uint32 bufferSize = _elementSize * _elementCount;
 	D3D12_HEAP_PROPERTIES heapProperties = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD); 
 	//앞에서 업로드 힙은 GPU가 읽기에 느리다고 했는데, 그 이유가 이 통로입니다.
-	//힙 타입	메모리 위치 (일반적)	GPU가 읽을 때	CPU가 쓸 때
-	//UPLOAD	시스템 RAM	PCIe를 건너가서 읽음 → 느림	직접 씀 → 빠름
+	//힙 타입	메모리 위치 (일반적)	GPU가 읽을 때	             CPU가 쓸 때
+	//UPLOAD	시스템 RAM	          PCIe를 건너가서 읽음 → 느림	직접 씀 → 빠름
 	D3D12_RESOURCE_DESC resourceDesc = CD3DX12_RESOURCE_DESC::Buffer(bufferSize);
 
 	DEVICE->CreateCommittedResource(
@@ -93,10 +93,9 @@ void ConstantBuffer::CreateBuffer()
 		nullptr,
 		IID_PPV_ARGS(&_cbvBuffer));
 	_cbvBuffer->Map(0, nullptr, reinterpret_cast<void**>(&_mappedData)); 
-	//DirectX 12에서 업로드 힙에 만든 상수 버퍼(CBV용 버퍼)를 CPU 메모리 주소로 연결하는 코드입니다.이 호출이 끝나면 _mappedData 포인터로 GPU가 읽을 버퍼에 CPU가 직접 데이터를 쓸 수 있습니다.
-	// We do not need to unmap until we are done with the resource.  However, we must not write to
-	// the resource while it is in use by the GPU (so we must use synchronization techniques).
-
+	//DirectX 12에서 업로드 힙에 만든 상수 버퍼(CBV용 버퍼)를 CPU 메모리 주소로 연결하는 코드입니다.이 호출이 끝나면 
+	//_mappedData 포인터로 GPU가 읽을 버퍼에 CPU가 직접 데이터를 쓸 수 있습니다.
+	
 	//따로 "밀어 넣는" 시점은 없습니다.이 부분이 D3D12 업로드 힙의 핵심입니다.
 
 	//	왜 따로 전송하지 않는가
@@ -113,6 +112,16 @@ void ConstantBuffer::CreateBuffer()
 //[목적] Descriptor Table 방식용 - 칸마다 그 칸을 가리키는 CBV 디스크립터를 미리 만들어 둔다.
 // 이 힙은 CPU 전용(FLAG_NONE) 이라 셰이더가 직접 읽지 못한다.
 // draw call 마다 TableDescriptorHeap(SHADER_VISIBLE) 으로 복사해서 사용한다.
+
+// CreateBuffer가 만드는 _cbvBuffer는 업로드 힙에 하나만 있습니다. 
+//CPU가 Map한 주소(_mappedData)로 쓰면 GPU가 같은 메모리를 읽으므로, 복사 단계가 없습니다.
+
+// 나뉜 것: 디스크립터 힙 2개
+
+//         _cbvDescriptorHeap (ConstantBuffer)	  TableDescriptorHeap
+// 플래그	 FLAG_NONE (CPU 전용)	                 SHADER_VISIBLE
+// 역할	     칸마다 CBV를 미리 만들어 둔 원본 보관소	draw마다 셰이더가 볼 테이블을 조립하는 곳
+// 생성 시점	Init 때 한 번 (CreateView)	        매 draw마다 SetCBV로 복사
 void ConstantBuffer::CreateView()
 {
 	D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};

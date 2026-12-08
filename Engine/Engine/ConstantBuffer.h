@@ -41,14 +41,14 @@
 //
 //[두 가지 바인딩 방식]
 // ver1. Root CBV        : PushData(rootParamIndex, ...)  -> SetGraphicsRootConstantBufferView 로 GPU 주소를 직접 바인딩
-// ver2. Descriptor Table: PushDataToTable(...)           -> CBV 핸들을 돌려주고, TableDescriptorHeap 이 복사/바인딩
+// ver2. Descriptor Table: PushDataAndGetCBV(...)           -> CBV 핸들을 돌려주고, TableDescriptorHeap 이 복사/바인딩
 // 어떤 방식이 유효한지는 RootSignature 의 루트 파라미터 타입이 결정한다. (현재 RootSignature 는 ver2 테이블 방식)
 //
 //[다른 클래스와의 관계]
 // Engine              : 소유 및 Init(sizeof(Transform), 256)
 // CommandQueue        : RenderBegin 에서 Clear() -> 매 프레임 0번 칸부터 재사용
-// Mesh                : Render 에서 PushDataToTable 로 Transform 기록
-// TableDescriptorHeap : PushDataToTable 이 돌려준 핸들을 SetCBV 로 셰이더용 힙에 복사
+// Mesh                : Render 에서 PushDataAndGetCBV 로 Transform 기록
+// TableDescriptorHeap : PushDataAndGetCBV 이 돌려준 핸들을 SetCBV 로 셰이더용 힙에 복사
 // RootSignature       : ver1 이면 Root CBV 슬롯, ver2 면 Descriptor Table(b0~b4) 슬롯을 선언
 //
 //[사용 방법]
@@ -57,7 +57,7 @@
 // 2) 프레임 시작 (CommandQueue::RenderBegin)
 //      GEngine->GetConstantBuffer()->Clear();
 // 3) draw call 마다 (Mesh::Render, ver2)
-//      handle = GEngine->GetConstantBuffer()->PushDataToTable(&_transform, sizeof(Transform));
+//      handle = GEngine->GetConstantBuffer()->PushDataAndGetCBV(&_transform, sizeof(Transform));
 //      GEngine->GetTableDescriptorHeap()->SetCBV(handle, CBV_REGISTER::b0);
 //
 //[주의]
@@ -72,7 +72,7 @@ public:
 
 	void Init(uint32 size, uint32 count);	//size : 칸 하나에 담을 데이터 크기, count : 칸 개수
 	void PushData(uint32 rootParamIndex, void* buffer, uint32 size);	//ver1. Root CBV 방식
-	D3D12_CPU_DESCRIPTOR_HANDLE PushDataToTable(void* buffer, uint32 size);	//ver2. Descriptor Table 방식
+	D3D12_CPU_DESCRIPTOR_HANDLE PushDataAndGetCBV(void* buffer, uint32 size);	//ver2. Descriptor Table 방식
 	void Clear();	//프레임 시작 시 칸 인덱스 초기화
 	D3D12_GPU_VIRTUAL_ADDRESS GetGPUVirtualAddress(uint32 index);	//index 번 칸의 GPU 주소
 	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandle(uint32 index);	//index 번 칸을 가리키는 CBV 디스크립터 핸들
